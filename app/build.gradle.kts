@@ -37,6 +37,8 @@ private val sharedModules = listOf(
 abstract class GenerateHyperOsManifests : DefaultTask() {
     @get:Input abstract val pluginId: Property<String>
     @get:Input abstract val pluginName: Property<String>
+    @get:Input abstract val pluginSummary: Property<String>
+    @get:Input abstract val pluginLocales: MapProperty<String, Map<String, String>>
     @get:Input abstract val pluginVersion: Property<String>
     @get:Input abstract val pluginVersionCode: Property<Int>
     @get:Input abstract val apiLevel: Property<Int>
@@ -53,6 +55,8 @@ abstract class GenerateHyperOsManifests : DefaultTask() {
             "schema" to 1,
             "id" to pluginId.get(),
             "name" to pluginName.get(),
+            "summary" to pluginSummary.get(),
+            "locales" to pluginLocales.get(),
             "version" to pluginVersion.get(),
             "versionCode" to pluginVersionCode.get(),
             "type" to "dex",
@@ -65,6 +69,7 @@ abstract class GenerateHyperOsManifests : DefaultTask() {
         )
         outputDir.file("theta-plugin.json").get().asFile.writeText(
             JsonOutput.prettyPrint(JsonOutput.toJson(pluginManifest)) + "\n",
+            Charsets.UTF_8,
         )
 
         val targets = hookTargets.get()
@@ -79,6 +84,7 @@ abstract class GenerateHyperOsManifests : DefaultTask() {
         )
         outputDir.file("theta-hook.json").get().asFile.writeText(
             JsonOutput.prettyPrint(JsonOutput.toJson(hookManifest)) + "\n",
+            Charsets.UTF_8,
         )
     }
 }
@@ -140,7 +146,22 @@ androidComponents {
         val taskName = "generate${variant.name.replaceFirstChar(Char::uppercase)}HyperOsManifests"
         val task = tasks.register<GenerateHyperOsManifests>(taskName) {
             pluginId.set("io.github.bytejuno.theta.plugin.hyperos")
-            pluginName.set("HyperOS 深度集成套件")
+            pluginName.set("HyperOS Deep Integration Suite")
+            pluginSummary.set(
+                "Unified HyperOS deep-hook plugin: long-press power button to wake Theta and long-press navigation bar for Google Circle to Search.",
+            )
+            pluginLocales.set(
+                linkedMapOf(
+                    "zh" to linkedMapOf(
+                        "name" to "HyperOS 深度集成套件",
+                        "summary" to "HyperOS 深度集成插件：支持长按电源键唤醒 Theta，以及长按导航条使用 Google 一圈即搜。",
+                    ),
+                    "en" to linkedMapOf(
+                        "name" to "HyperOS Deep Integration Suite",
+                        "summary" to "Unified HyperOS deep-hook plugin: long-press power button to wake Theta and long-press navigation bar for Google Circle to Search.",
+                    ),
+                ),
+            )
             pluginVersion.set(output.versionName.map { requireNotNull(it) })
             pluginVersionCode.set(output.versionCode.map { requireNotNull(it) })
             apiLevel.set(2)

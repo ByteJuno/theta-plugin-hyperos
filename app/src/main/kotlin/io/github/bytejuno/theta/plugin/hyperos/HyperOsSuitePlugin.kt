@@ -21,13 +21,14 @@ internal fun switchValue(raw: String): Boolean = when (raw.trim()) {
     else -> error("Unexpected settings response")
 }
 
-private class HyperOsSettings(private val ctx: PluginContext) : SettingsPage {
+internal class HyperOsSettings(private val ctx: PluginContext?) : SettingsPage {
     override val id = "hyperos_suite_settings"
-    override val title = "HyperOS 深度集成套件"
-    override val summary = "电源键唤醒 Theta、长按导航条使用 Google 一圈即搜"
+    override val title: String get() = HyperOsL10n.settingsTitle(ctx?.appContext)
+    override val summary: String get() = HyperOsL10n.settingsSummary(ctx?.appContext)
 
     @Composable
     override fun Content() {
+        val pluginCtx = requireNotNull(ctx)
         var values by remember { mutableStateOf(emptyMap<Feature, Boolean>()) }
         var states by remember { mutableStateOf(emptyMap<String, HookRuntimeState>()) }
         var busy by remember { mutableStateOf(false) }
@@ -41,12 +42,12 @@ private class HyperOsSettings(private val ctx: PluginContext) : SettingsPage {
             scope.launch {
                 try {
                     states = withContext(Dispatchers.IO) {
-                        ctx.hooks.refresh().filter { it.id == ctx.pluginId }.associate { it.target to it.state }
+                        pluginCtx.hooks.refresh().filter { it.id == pluginCtx.pluginId }.associate { it.target to it.state }
                     }
                     values = withContext(Dispatchers.IO) {
                         Feature.values().associateWith { feature ->
                             val cmd = if (feature == change) feature.updateCommand(enable) else feature.readCommand()
-                            val result = ctx.terminal.exec(cmd, mode = TerminalMode.ROOT, timeoutMs = 8_000L)
+                            val result = pluginCtx.terminal.exec(cmd, mode = TerminalMode.ROOT, timeoutMs = 8_000L)
                             check(result.isSuccess)
                             val value = switchValue(result.stdout)
                             if (feature == change) check(value == enable && result.stdout.trim() != "null")
@@ -64,45 +65,78 @@ private class HyperOsSettings(private val ctx: PluginContext) : SettingsPage {
             }
         }
 
-        LaunchedEffect(ctx) { refresh() }
-        ThetaSettingsPage(title = title) {
+        LaunchedEffect(pluginCtx) { refresh() }
+        ThetaSettingsPage(title = hyperOsUiTr("HyperOS 深度集成套件", "HyperOS Deep Integration Suite")) {
             if (busy) ThetaLinearProgress()
-            ThetaSectionTitle("唤醒与识屏")
+            ThetaSectionTitle(hyperOsUiTr("唤醒与识屏", "Wake & screen search"))
             ThetaCard {
                 Feature.values().forEachIndexed { index, feature ->
                     if (index > 0) ThetaDivider()
                     val power = feature == Feature.POWER
                     ThetaSwitchRow(
-                        title = if (power) "长按电源键唤醒 Theta" else "长按导航条使用 Google 一圈即搜",
-                        subtitle = if (power) "请先在系统中将长按电源键设为唤醒语音助理。关机和 SOS 操作不受影响。"
-                            else "支持小爱接收的导航条和 Home 长按识屏。系统可能将屏幕内容提供给 Google。",
+                        title = if (power) {
+                            hyperOsUiTr("长按电源键唤醒 Theta", "Long-press power key to wake Theta")
+                        } else {
+                            hyperOsUiTr("长按导航条使用 Google 一圈即搜", "Google Circle to Search on nav long-press")
+                        },
+                        subtitle = if (power) {
+                            hyperOsUiTr(
+                                "请先在系统中将长按电源键设为唤醒语音助理。关机和 SOS 操作不受影响。",
+                                "Set long-press power key to launch voice assistant in system settings first. Power menu and SOS are unaffected.",
+                            )
+                        } else {
+                            hyperOsUiTr(
+                                "支持小爱接收的导航条和 Home 长按识屏。系统可能将屏幕内容提供给 Google。",
+                                "Supports nav-bar and Home long-press routed through XiaoAi. The system may send screen contents to Google.",
+                            )
+                        },
                         checked = values[feature] == true,
                         enabled = !busy && feature in values,
                         onCheckedChange = { refresh(feature, it) },
                     )
                 }
             }
-            if (error) ThetaHintText("未能确认设置。请检查 Root 授权并刷新。")
-            ThetaSectionTitle("作用域")
+            if (error) {
+                ThetaHintText(
+                    hyperOsUiTr(
+                        "未能确认设置。请检查 Root 授权并刷新。",
+                        "Unable to verify settings. Check Root permission and refresh.",
+                    ),
+                )
+            }
+            ThetaSectionTitle(hyperOsUiTr("作用域", "Scopes"))
             ThetaCard {
                 Feature.values().forEachIndexed { index, feature ->
                     if (index > 0) ThetaDivider()
                     val status = when (states[feature.target]) {
-                        HookRuntimeState.ACTIVE -> "已加载"
-                        HookRuntimeState.PENDING_RESTART -> "等待进程重新加载"
-                        HookRuntimeState.SCOPE_MISSING -> "未授权作用域"
-                        HookRuntimeState.DISABLED -> "已停用"
+                        HookRuntimeState.ACTIVE -> hyperOsUiTr("已加载", "Loaded")
+                        HookRuntimeState.PENDING_RESTART -> hyperOsUiTr("等待进程重新加载", "Pending process reload")
+                        HookRuntimeState.SCOPE_MISSING -> hyperOsUiTr("未授权作用域", "Scope not enabled")
+                        HookRuntimeState.DISABLED -> hyperOsUiTr("已停用", "Disabled")
                         HookRuntimeState.QUARANTINED, HookRuntimeState.CIRCUIT_OPEN,
-                        HookRuntimeState.ERROR -> "请查看宿主诊断"
-                        else -> "尚未检测到"
+                        HookRuntimeState.ERROR -> hyperOsUiTr("请查看宿主诊断", "Check host diagnostics")
+                        else -> hyperOsUiTr("尚未检测到", "Not detected")
                     }
-                    val label = if (feature == Feature.POWER) "系统框架" else "小爱语音"
+                    val label = if (feature == Feature.POWER) {
+                        hyperOsUiTr("系统框架", "System Framework")
+                    } else {
+                        hyperOsUiTr("小爱语音", "XiaoAi Voice")
+                    }
                     ThetaHintText("$label · $status")
                 }
                 ThetaDivider()
-                ThetaLinkRow(title = "刷新配置和运行状态", onClick = { refresh() }, enabled = !busy)
+                ThetaLinkRow(
+                    title = hyperOsUiTr("刷新配置和运行状态", "Refresh settings & runtime status"),
+                    onClick = { refresh() },
+                    enabled = !busy,
+                )
             }
-            ThetaHintText("请在 Theta 和 LSPosed 中启用需要的作用域。已加载仅代表插件进入目标进程，实际效果取决于系统版本和权限。")
+            ThetaHintText(
+                hyperOsUiTr(
+                    "请在 Theta 和 LSPosed 中启用需要的作用域。已加载仅代表插件进入目标进程，实际效果取决于系统版本和权限。",
+                    "Enable the required scopes in both Theta and LSPosed. Loaded only indicates the hook entered the target process; actual behavior depends on ROM version and permissions.",
+                ),
+            )
         }
     }
 }
