@@ -1,0 +1,40 @@
+name: HyperOS Suite Plugin
+on:
+  push:
+    branches: ['main']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ByteJuno/Theta
+          ref: 7fc4e60804bc0feda1758d23af2e74119e0e4bf7
+          path: theta-host
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: bash gradlew :sdk:publishToMavenLocal
+        working-directory: theta-host
+      - name: Test, lint and build HyperOS Suite plugin
+        run: bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - name: Verify APK signature and run Theta plugin-scanner
+        run: |
+          APK="$(pwd)/app/build/outputs/apk/release/app-release.apk"
+          $(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1) verify --print-certs "$APK"
+          (cd theta-host && bash gradlew :plugin-scanner:run --args="$APK")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theta-plugin-hyperos-test
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
