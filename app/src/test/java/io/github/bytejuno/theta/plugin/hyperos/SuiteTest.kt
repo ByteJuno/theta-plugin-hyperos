@@ -29,4 +29,20 @@ class SuiteTest {
         assertFalse(switchValue("0"))
         for (raw in listOf("error", "", "1\n0", "true")) assertTrue(runCatching { switchValue(raw) }.isFailure)
     }
+
+    @Test fun settingsMetadataSwitchesDynamicallyByLocale() {
+        val prev = java.util.Locale.getDefault()
+        val page = HyperOsSettings(ctx = null)
+        try {
+            java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+            assertEquals("HyperOS 深度集成套件", page.title)
+            assertEquals("电源键唤醒 Theta、长按导航条使用 Google 一圈即搜", page.summary)
+
+            java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+            assertEquals("HyperOS Deep Integration Suite", page.title)
+            assertEquals("Power-button wake for Theta and Google Circle to Search on nav long-press", page.summary)
+        } finally {
+            java.util.Locale.setDefault(prev)
+        }
+    }
 }
