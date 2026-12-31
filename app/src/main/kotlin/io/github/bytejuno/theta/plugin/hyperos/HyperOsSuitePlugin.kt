@@ -77,7 +77,7 @@ internal class HyperOsSettings(private val ctx: PluginContext?) : SettingsPage {
         }
 
         LaunchedEffect(pluginCtx) { refresh() }
-        ThetaSettingsPage(title = hyperOsUiTr("HyperOS 深度集成套件", "HyperOS Deep Integration Suite")) {
+        ThetaSettingsPage(title = hyperOsUiTr("HyperOS 集成", "HyperOS integration")) {
             val tokens = ThetaUi.tokens
             val duration = if (tokens.isHyper) 220 else 200
             AnimatedVisibility(
@@ -96,7 +96,7 @@ internal class HyperOsSettings(private val ctx: PluginContext?) : SettingsPage {
                         title = if (power) {
                             hyperOsUiTr("长按电源键唤醒 Theta", "Long-press power key to wake Theta")
                         } else {
-                            hyperOsUiTr("长按导航条使用 Google 一圈即搜", "Google Circle to Search on nav long-press")
+                            hyperOsUiTr("长按导航条一圈即搜", "Google Circle to Search on nav long-press")
                         },
                         subtitle = if (power) {
                             hyperOsUiTr(
