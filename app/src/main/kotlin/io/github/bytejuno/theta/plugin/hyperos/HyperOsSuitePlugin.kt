@@ -1,6 +1,17 @@
 package io.github.bytejuno.theta.plugin.hyperos
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import io.github.bytejuno.theta.plugin.hyperos.HyperOsHook.Feature
 import io.github.bytejuno.thetacore.sdk.*
 import io.github.bytejuno.thetacore.sdk.ui.*
@@ -66,8 +77,16 @@ internal class HyperOsSettings(private val ctx: PluginContext?) : SettingsPage {
         }
 
         LaunchedEffect(pluginCtx) { refresh() }
-        ThetaSettingsPage(title = hyperOsUiTr("HyperOS 深度集成套件", "HyperOS Deep Integration Suite")) {
-            if (busy) ThetaLinearProgress()
+        ThetaSettingsPage(title = hyperOsUiTr("HyperOS 集成", "HyperOS integration")) {
+            val tokens = ThetaUi.tokens
+            val duration = if (tokens.isHyper) 220 else 200
+            AnimatedVisibility(
+                visible = busy,
+                enter = expandVertically(tween(duration)) + fadeIn(tween(160)),
+                exit = shrinkVertically(tween(160)) + fadeOut(tween(120)),
+            ) {
+                ThetaLinearProgress(Modifier.fillMaxWidth())
+            }
             ThetaSectionTitle(hyperOsUiTr("唤醒与识屏", "Wake & screen search"))
             ThetaCard {
                 Feature.values().forEachIndexed { index, feature ->
@@ -77,7 +96,7 @@ internal class HyperOsSettings(private val ctx: PluginContext?) : SettingsPage {
                         title = if (power) {
                             hyperOsUiTr("长按电源键唤醒 Theta", "Long-press power key to wake Theta")
                         } else {
-                            hyperOsUiTr("长按导航条使用 Google 一圈即搜", "Google Circle to Search on nav long-press")
+                            hyperOsUiTr("长按导航条一圈即搜", "Google Circle to Search on nav long-press")
                         },
                         subtitle = if (power) {
                             hyperOsUiTr(
@@ -96,12 +115,14 @@ internal class HyperOsSettings(private val ctx: PluginContext?) : SettingsPage {
                     )
                 }
             }
-            if (error) {
-                ThetaHintText(
+            AnimatedVisibility(visible = error, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+                ThetaText(
                     hyperOsUiTr(
                         "未能确认设置。请检查 Root 授权并刷新。",
                         "Unable to verify settings. Check Root permission and refresh.",
                     ),
+                    color = tokens.error,
+                    role = ThetaTextRole.BODY_SMALL,
                 )
             }
             ThetaSectionTitle(hyperOsUiTr("作用域", "Scopes"))
@@ -122,14 +143,29 @@ internal class HyperOsSettings(private val ctx: PluginContext?) : SettingsPage {
                     } else {
                         hyperOsUiTr("小爱语音", "XiaoAi Voice")
                     }
-                    ThetaHintText("$label · $status")
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().animateContentSize(tween(duration))
+                            .padding(horizontal = tokens.pageInset, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        ThetaText(
+                            label,
+                            modifier = Modifier.padding(end = 12.dp),
+                            role = ThetaTextRole.BODY_MEDIUM,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        ThetaStatusBadge(status, positive = states[feature.target] == HookRuntimeState.ACTIVE)
+                    }
                 }
-                ThetaDivider()
-                ThetaLinkRow(
-                    title = hyperOsUiTr("刷新配置和运行状态", "Refresh settings & runtime status"),
-                    onClick = { refresh() },
-                    enabled = !busy,
-                )
+            }
+            ThetaTonalButton(
+                onClick = { refresh() },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                ThetaText(hyperOsUiTr("刷新配置和运行状态", "Refresh settings & runtime status"))
             }
             ThetaHintText(
                 hyperOsUiTr(
